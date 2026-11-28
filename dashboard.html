@@ -1,91 +1,216 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FloodSathi Rescue Dashboard</title>
-<link rel="stylesheet" href="style.css">
-<style>
-.dashboard-card {
-  background: #f0f7fa;
-  padding: 16px;
-  margin: 15px 0;
-  border-radius: 10px;
-}
-.CRITICAL {border-left: 6px solid red;}
-.HIGH {border-left: 6px solid orange;}
-.NORMAL {border-left: 6px solid green;}
-a {color: #075985;}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FloodSathi - Rescue Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .request-card {
+            background: #f5f5f5;
+            padding: 18px;
+            margin: 15px 0;
+            border-radius: 10px;
+            border-left: 5px solid orange;
+        }
+
+        .request-card h3 {
+            margin-top: 0;
+        }
+
+        .request-status {
+            font-weight: bold;
+            margin: 12px 0;
+        }
+
+        .status-pending { color: #b77900; }
+        .status-progress { color: #0879bd; }
+        .status-rescued { color: #16833b; }
+
+        .action-button {
+            padding: 10px 14px;
+            margin: 5px 5px 5px 0;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+        }
+
+        .progress-button { background: #0879bd; }
+        .rescued-button { background: #16833b; }
+
+        .empty-message {
+            color: #666;
+            padding: 15px 0;
+        }
+    </style>
 </head>
+
 <body>
 
-<header>
-<h1>🌊 FloodSathi</h1>
-<p>Rescue Team Emergency Dashboard</p>
-</header>
+    <main class="container">
+        <section class="emergency">
+            <h1>🚨 FloodSathi Rescue Dashboard</h1>
+            <p>Emergency requests received in this browser:</p>
 
-<main class="emergency">
-<h2>🚨 Rescue Control Center</h2>
+            <button onclick="displayRequests()">
+                🔄 Refresh Requests
+            </button>
 
-<h3 id="total">0 emergency requests</h3>
+            <div id="requestsContainer"></div>
+        </section>
+    </main>
 
-<div id="requests">No requests received yet.</div>
+    <script>
+        const STORAGE_KEY = "floodSathiRequests";
 
-<button onclick="loadRequests()">🔄 Refresh Dashboard</button>
-</main>
+        function getRequests() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            } catch (error) {
+                return [];
+            }
+        }
 
-<script>
-function loadRequests() {
-  const requests = JSON.parse(
-    localStorage.getItem("floodSathiRequests") || "[]"
-  );
+        function saveRequests(requests) {
+            localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify(requests)
+            );
+        }
 
-  document.getElementById("total").textContent =
-    requests.length + " emergency requests";
+        function updateStatus(requestId, newStatus) {
+            const requests = getRequests();
 
-  const area = document.getElementById("requests");
-  area.innerHTML = "";
+            const updatedRequests = requests.map(request => {
+                if (String(request.id) === String(requestId)) {
+                    return {
+                        ...request,
+                        status: newStatus
+                    };
+                }
+                return request;
+            });
 
-  if (requests.length === 0) {
-    area.textContent = "No emergency requests received yet.";
-    return;
-  }
+            saveRequests(updatedRequests);
+            displayRequests();
+        }
 
-  requests.forEach(request => {
-    const card = document.createElement("div");
-    card.className = "dashboard-card " + request.priority;
+        function displayRequests() {
+            const container =
+                document.getElementById("requestsContainer");
 
-    const title = document.createElement("h3");
-    title.textContent = request.priority + " | " + request.id;
+            container.replaceChildren();
 
-    const message = document.createElement("p");
-    message.textContent = request.emergencyMessage;
+            const requests = getRequests();
 
-    const coordinates = document.createElement("p");
-    coordinates.textContent =
-      "Latitude: " + request.latitude +
-      " | Longitude: " + request.longitude;
+            if (requests.length === 0) {
+                const empty = document.createElement("p");
+                empty.className = "empty-message";
+                empty.textContent = "No emergency requests available.";
+                container.appendChild(empty);
+                return;
+            }
 
-    const time = document.createElement("p");
-    time.textContent = "Reported: " + request.time;
+            const priorityOrder = {
+                CRITICAL: 0,
+                HIGH: 1,
+                NORMAL: 2
+            };
 
-    const map = document.createElement("a");
-    map.href = request.mapLink;
-    map.target = "_blank";
-    map.rel = "noopener";
-    map.textContent = "📍 View GPS Location";
+            requests.sort((a, b) =>
+                (priorityOrder[a.priority] ?? 3) -
+                (priorityOrder[b.priority] ?? 3)
+            );
 
-    const status = document.createElement("p");
-    status.textContent = "Status: " + request.status;
+            requests.forEach(request => {
+                const card = document.createElement("div");
+                card.className = "request-card";
 
-    card.append(title, message, coordinates, time, map, status);
-    area.appendChild(card);
-  });
-}
+                const heading = document.createElement("h3");
+                heading.textContent =
+                    `${request.priority || "NORMAL"} | ${request.id || "Unknown ID"}`;
 
-loadRequests();
-</script>
+                const message = document.createElement("p");
+                message.textContent =
+                    request.emergencyMessage || "No message provided";
+
+                const time = document.createElement("p");
+                time.textContent = request.time || "Time unavailable";
+
+                const status = document.createElement("p");
+                status.className = "request-status";
+
+                const currentStatus = request.status || "PENDING";
+                status.textContent = "Status: " + currentStatus;
+
+                if (currentStatus === "RESCUED") {
+                    status.classList.add("status-rescued");
+                } else if (currentStatus === "IN PROGRESS") {
+                    status.classList.add("status-progress");
+                } else {
+                    status.classList.add("status-pending");
+                }
+
+                const locationLink = document.createElement("a");
+                locationLink.textContent = "View GPS location";
+                locationLink.target = "_blank";
+                locationLink.rel = "noopener noreferrer";
+
+                if (request.mapLink) {
+                    locationLink.href = request.mapLink;
+                } else if (
+                    request.latitude != null &&
+                    request.longitude != null
+                ) {
+                    locationLink.href =
+                        `https://www.google.com/maps?q=${request.latitude},${request.longitude}`;
+                } else {
+                    locationLink.removeAttribute("href");
+                    locationLink.textContent = "GPS location unavailable";
+                }
+
+                const progressButton = document.createElement("button");
+                progressButton.className =
+                    "action-button progress-button";
+                progressButton.textContent = "Mark In Progress";
+                progressButton.disabled =
+                    currentStatus === "IN PROGRESS" ||
+                    currentStatus === "RESCUED";
+
+                progressButton.addEventListener("click", () => {
+                    updateStatus(request.id, "IN PROGRESS");
+                });
+
+                const rescuedButton = document.createElement("button");
+                rescuedButton.className =
+                    "action-button rescued-button";
+                rescuedButton.textContent = "Mark as Rescued";
+                rescuedButton.disabled = currentStatus === "RESCUED";
+
+                rescuedButton.addEventListener("click", () => {
+                    updateStatus(request.id, "RESCUED");
+                });
+
+                card.append(
+                    heading,
+                    message,
+                    time,
+                    locationLink,
+                    status,
+                    document.createElement("br"),
+                    progressButton,
+                    rescuedButton
+                );
+
+                container.appendChild(card);
+            });
+        }
+
+        displayRequests();
+    </script>
 
 </body>
 </html>
