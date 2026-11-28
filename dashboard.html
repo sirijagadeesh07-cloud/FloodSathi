@@ -1,59 +1,91 @@
-<!DOCTYPE html><html lang="en">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FloodSathi Rescue Dashboard</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FloodSathi Rescue Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.dashboard-card {
+  background: #f0f7fa;
+  padding: 16px;
+  margin: 15px 0;
+  border-radius: 10px;
+}
+.CRITICAL {border-left: 6px solid red;}
+.HIGH {border-left: 6px solid orange;}
+.NORMAL {border-left: 6px solid green;}
+a {color: #075985;}
+</style>
 </head>
-<body><header>
-  <h1>🌊 FloodSathi</h1>
-  <p>Rescue Team Emergency Dashboard</p>
-</header><main class="emergency">
-  <h2>🚨 Rescue Control Center</h2>  <div class="dashboard-card">
-    <h3>Emergency Requests</h3>
-    <p id="total">0 requests received</p>
-  </div>  <div class="dashboard-card">
-    <h3>Latest Emergency</h3>
-    <p id="message">No emergency request received yet.</p>
-    <p id="coordinates">Location unavailable</p>
-    <p id="time"></p>
-    <a id="map" href="#" target="_blank" hidden>📍 View location on Google Maps</a>
-  </div><button onclick="loadRequest()">🔄 Refresh Dashboard</button>
+<body>
 
-</main><script>
-function loadRequest() {
-  const data = localStorage.getItem("floodSathiRequest");
+<header>
+<h1>🌊 FloodSathi</h1>
+<p>Rescue Team Emergency Dashboard</p>
+</header>
 
-  if (!data) {
-    document.getElementById("total").textContent =
-      "0 requests received";
-    document.getElementById("message").textContent =
-      "No emergency request received yet.";
+<main class="emergency">
+<h2>🚨 Rescue Control Center</h2>
+
+<h3 id="total">0 emergency requests</h3>
+
+<div id="requests">No requests received yet.</div>
+
+<button onclick="loadRequests()">🔄 Refresh Dashboard</button>
+</main>
+
+<script>
+function loadRequests() {
+  const requests = JSON.parse(
+    localStorage.getItem("floodSathiRequests") || "[]"
+  );
+
+  document.getElementById("total").textContent =
+    requests.length + " emergency requests";
+
+  const area = document.getElementById("requests");
+  area.innerHTML = "";
+
+  if (requests.length === 0) {
+    area.textContent = "No emergency requests received yet.";
     return;
   }
 
-  const request = JSON.parse(data);
+  requests.forEach(request => {
+    const card = document.createElement("div");
+    card.className = "dashboard-card " + request.priority;
 
-  document.getElementById("total").textContent =
-    "1 demo request received";
+    const title = document.createElement("h3");
+    title.textContent = request.priority + " | " + request.id;
 
-  document.getElementById("message").textContent =
-    request.emergencyMessage;
+    const message = document.createElement("p");
+    message.textContent = request.emergencyMessage;
 
-  document.getElementById("coordinates").textContent =
-    "Latitude: " + request.latitude +
-    " | Longitude: " + request.longitude;
+    const coordinates = document.createElement("p");
+    coordinates.textContent =
+      "Latitude: " + request.latitude +
+      " | Longitude: " + request.longitude;
 
-  document.getElementById("time").textContent =
-    "Reported: " + request.time;
+    const time = document.createElement("p");
+    time.textContent = "Reported: " + request.time;
 
-  const map = document.getElementById("map");
-  map.href = request.mapLink ||
-    "https://www.google.com/maps?q=" +
-    request.latitude + "," + request.longitude;
-  map.hidden = false;
+    const map = document.createElement("a");
+    map.href = request.mapLink;
+    map.target = "_blank";
+    map.rel = "noopener";
+    map.textContent = "📍 View GPS Location";
+
+    const status = document.createElement("p");
+    status.textContent = "Status: " + request.status;
+
+    card.append(title, message, coordinates, time, map, status);
+    area.appendChild(card);
+  });
 }
 
-loadRequest();
-</script></body>
+loadRequests();
+</script>
+
+</body>
 </html>
