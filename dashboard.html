@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FloodSathi Rescue Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body><header>
+  <h1>🌊 FloodSathi</h1>
+  <p>Rescue Team Emergency Dashboard</p>
+</header><main class="emergency">
+  <h2>🚨 Rescue Control Center</h2>  <div class="dashboard-card">
+    <h3>Emergency Requests</h3>
+    <p id="total">0 requests received</p>
+  </div>  <div class="dashboard-card">
+    <h3>Latest Emergency</h3>
+    <p id="message">No emergency request received yet.</p>
+    <p id="coordinates">Location unavailable</p>
+    <p id="time"></p>
+    <a id="map" href="#" target="_blank" hidden>📍 View location on Google Maps</a>
+  </div><button onclick="loadRequest()">🔄 Refresh Dashboard</button>
+
+</main><script>
+function loadRequest() {
+  const data = localStorage.getItem("floodSathiRequest");
+
+  if (!data) {
+    document.getElementById("total").textContent =
+      "0 requests received";
+    document.getElementById("message").textContent =
+      "No emergency request received yet.";
+    return;
+  }
+
+  const request = JSON.parse(data);
+
+  document.getElementById("total").textContent =
+    "1 demo request received";
+
+  document.getElementById("message").textContent =
+    request.emergencyMessage;
+
+  document.getElementById("coordinates").textContent =
+    "Latitude: " + request.latitude +
+    " | Longitude: " + request.longitude;
+
+  document.getElementById("time").textContent =
+    "Reported: " + request.time;
+
+  const map = document.getElementById("map");
+  map.href = request.mapLink ||
+    "https://www.google.com/maps?q=" +
+    request.latitude + "," + request.longitude;
+  map.hidden = false;
+}
+
+loadRequest();
+</script></body>
+</html>
