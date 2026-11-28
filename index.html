@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FloodSathi Emergency Help</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef4f8;color:#172b3a}
+header{background:#073b59;color:white;padding:22px;text-align:center}
+header h1{margin:0;font-size:30px}
+header p{margin:8px 0 0}
+main{max-width:650px;margin:22px auto;padding:15px}
+.card{background:white;padding:22px;border-radius:16px;margin-bottom:18px;box-shadow:0 3px 12px #0001}
+h2{margin-top:0;color:#073b59}
+select,textarea,button{width:100%;padding:13px;margin:8px 0;border-radius:9px;font-size:16px}
+textarea{min-height:95px;border:1px solid #bbb}
+select{border:1px solid #bbb;background:white}
+button{border:0;background:#087caa;color:white;font-weight:bold;cursor:pointer}
+button:active{opacity:.8}
+.mic{background:#d93434;font-size:19px;padding:18px}
+.secondary{background:#176b50}
+.status{padding:12px;background:#e6f5ec;border-radius:9px;margin-top:10px}
+.request{border-left:5px solid #e39b21;padding:12px;margin:12px 0;background:#f6f8fa;border-radius:8px}
+small{color:#637582}
+footer{text-align:center;padding:20px;color:#637582}
+</style>
+</head>
+<body>
+<header>
+<h1>🌊 FloodSathi</h1>
+<p>When networks go silent, emergency communication should never stop.</p>
+</header>
+
+<main>
+<section class="card">
+<h2>🚨 Emergency Assistance</h2>
+<label>Select your language</label>
+<select id="language">
+<option value="en-IN">English</option>
+<option value="kn-IN">Kannada</option>
+<option value="hi-IN">Hindi</option>
+</select>
+
+<button class="mic" onclick="listen()">🎙 Speak for Help</button>
+<p id="voiceStatus">Press the microphone and describe your emergency.</p>
+
+<label>Or type your emergency message</label>
+<textarea id="message" placeholder="Example: My house is flooded. Two people need rescue near Government School."></textarea>
+
+<button onclick="getLocation()">📍 Get GPS Location</button>
+<p id="location">Location not captured yet.</p>
+
+<button class="secondary" onclick="submitRequest()">Submit Emergency Request</button>
+<div class="status" id="status">Waiting for an emergency request.</div>
+</section>
+
+<section class="card">
+<h2>📡 Communication Network</h2>
+<p>ESP32 Sender → LoRa Relay → Rescue Receiver</p>
+<p><strong>Network:</strong> Demonstration mode</p>
+<p><strong>Technology:</strong> ESP32 + SX1278 RA-01 + GPS</p>
+<small>This web prototype simulates LoRa delivery. Physical hardware integration is not yet connected.</small>
+</section>
+
+<section class="card">
+<h2>🛟 Rescue Dashboard</h2>
+<p>Emergency requests received in this browser:</p>
+<div id="requests">No requests yet.</div>
+</section>
+</main>
+
+<footer>FloodSathi | Emergency Communication Prototype</footer>
+
+<script>
+let latitude=null, longitude=null;
+
+function listen(){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){
+  document.getElementById("voiceStatus").textContent=
+  "Voice recognition is not supported in this browser. Please type your message.";
+  return;
+ }
+ const recognition=new Speech();
+ recognition.lang=document.getElementById("language").value;
+ recognition.onstart=()=>document.getElementById("voiceStatus").textContent="Listening...";
+ recognition.onresult=e=>{
+  document.getElementById("message").value=e.results[0][0].transcript;
+  document.getElementById("voiceStatus").textContent="Message captured. Please verify it.";
+ };
+ recognition.onerror=()=>document.getElementById("voiceStatus").textContent="Could not recognize speech. Please type your message.";
+ recognition.start();
+}
+
+function getLocation(){
+ if(!navigator.geolocation){
+  document.getElementById("location").textContent="GPS is unavailable. Enter a nearby landmark in your message.";
+  return;
+ }
+ document.getElementById("location").textContent="Getting location...";
+ navigator.geolocation.getCurrentPosition(
+  pos=>{
+   latitude=pos.coords.latitude;
+   longitude=pos.coords.longitude;
+   document.getElementById("location").textContent=
+   "Latitude: "+latitude.toFixed(5)+" | Longitude: "+longitude.toFixed(5);
+  },
+  ()=>document.getElementById("location").textContent="Location unavailable. Please provide a nearby landmark.",
+  {enableHighAccuracy:true,timeout:10000}
+ );
+}
+
+function submitRequest(){
+ const msg=document.getElementById("message").value.trim();
+ if(!msg){
+  alert("Please speak or type your emergency message.");
+  return;
+ }
+ const words=msg.toLowerCase();
+ const critical=["trapped","drowning","can't breathe","cannot breathe","unconscious","rising water"];
+ const high=["injured","elderly","child","medical","flooded"];
+ let priority="NORMAL";
+ if(critical.some(w=>words.includes(w))) priority="CRITICAL";
+ else if(high.some(w=>words.includes(w))) priority="HIGH";
+
+ const request={
+  id:"FS-"+Date.now().toString().slice(-6),
+  message:msg,
+  priority:priority,
+  latitude:latitude,
+  longitude:longitude,
+  time:new Date().toLocaleString()
+ };
+
+ let all=JSON.parse(localStorage.getItem("floodRequests")||"[]");
+ all.unshift(request);
+ localStorage.setItem("floodRequests",JSON.stringify(all));
+
+ document.getElementById("status").textContent=
+ "Request "+request.id+" prepared. Demo delivery simulated successfully.";
+ document.getElementById("message").value="";
+ latitude=null;longitude=null;
+ document.getElementById("location").textContent="Location not captured yet.";
+ showRequests();
+}
+
+function showRequests(){
+ const all=JSON.parse(localStorage.getItem("floodRequests")||"[]");
+ const area=document.getElementById("requests");
+ area.innerHTML="";
+ if(!all.length){area.textContent="No requests yet.";return;}
+ all.forEach(r=>{
+  const div=document.createElement("div");
+  div.className="request";
+  const title=document.createElement("strong");
+  title.textContent=r.priority+" | "+r.id;
+  const detail=document.createElement("p");
+  detail.textContent=r.message;
+  const time=document.createElement("small");
+  time.textContent=r.time;
+  div.append(title,detail,time);
+  if(r.latitude!==null){
+   const map=document.createElement("a");
+   map.href="https://www.google.com/maps?q="+r.latitude+","+r.longitude;
+   map.target="_blank";
+   map.rel="noopener";
+   map.textContent="View GPS location";
+   div.append(document.createElement("br"),map);
+  }
+  area.appendChild(div);
+ });
+}
+showRequests();
+</script>
+</body>
+</html>
